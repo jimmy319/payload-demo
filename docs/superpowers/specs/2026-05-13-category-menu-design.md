@@ -55,9 +55,9 @@ Surface a 2-level category navigation on each tenant frontend so visitors can br
   required: true,
   index: true,
   hooks: {
-    beforeValidate: [/* auto-slugify from title fallback locale; enforce tenant-scoped uniqueness */],
+    beforeValidate: [/* see "Slug auto-fill rule" below; enforce tenant-scoped uniqueness */],
   },
-  admin: { description: 'URL slug, auto-generated from title' },
+  admin: { description: 'URL slug. Auto-filled if left blank; admin can override.' },
 },
 {
   name: 'order',
@@ -68,7 +68,19 @@ Surface a 2-level category navigation on each tenant frontend so visitors can br
 
 **Why a hook, not Payload `unique`**: multi-tenant plugin adds the `tenant` field, but Payload's `unique: true` is collection-global. Tenant-scoped uniqueness needs the hook to query `find({ tenant, slug, id != self })` and throw `ValidationError` on conflict.
 
-**Why slug is not localized**: target audience is internal portals, no SEO; single slug per category keeps URL behavior simple and locale switcher trivial.
+**Why slug is not localized**: target audience is internal portals, no SEO; single slug per category means switching locale keeps the user on the same URL.
+
+### Slug auto-fill rule
+
+The `beforeValidate` hook runs when slug is empty:
+
+1. Try `slugify(doc.title['en'])` (lowercase, ASCII, hyphens). If non-empty → use it.
+2. Else try `slugify(doc.title['zh-TW'])`. Chinese characters survive slugify as-is in many libs but produce URL-encoded ugly slugs; only used if step 1 fails.
+3. Else fall back to `category-{timestamp}` so save never blocks on an empty slug.
+
+After fill (or if admin provided one), check `find({ tenant, slug, id != self }).limit(1)`; throw `ValidationError` on conflict and surface the message to admin UI.
+
+Admins are expected to provide a sensible English slug in most cases; the auto-fill is a safety net, not the primary path.
 
 **Existing fields unchanged**: `title` stays localized; `parent` and `breadcrumbs` continue to be managed by `nestedDocsPlugin`; `tenant` continues to be managed by multi-tenant plugin.
 
