@@ -415,6 +415,10 @@ export interface Category {
   tenant?: (string | null) | Tenant;
   title: string;
   /**
+   * Sort order within siblings (ascending; empty sorts last).
+   */
+  order?: number | null;
+  /**
    * When enabled, the slug will auto-generate from the title field on save and autosave.
    */
   generateSlug?: boolean | null;
@@ -1432,6 +1436,7 @@ export interface MediaSelect<T extends boolean = true> {
 export interface CategoriesSelect<T extends boolean = true> {
   tenant?: T;
   title?: T;
+  order?: T;
   generateSlug?: T;
   slug?: T;
   parent?: T;

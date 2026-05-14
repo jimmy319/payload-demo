@@ -69,6 +69,8 @@ The `parent` and `breadcrumbs` fields continue to come from `nestedDocsPlugin` (
 
 **Existing fields unchanged**: `title` stays localized; `parent` and `breadcrumbs` continue to be managed by `nestedDocsPlugin`; `tenant` continues to be managed by multi-tenant plugin.
 
+**Stale-index migration**: environments that ran the old schema before this change have a lingering `slug_1` global unique index from Payload's prior `slugField()` invocation. After pulling the change, run `pnpm tsx scripts/migrate-drop-categories-slug-index.ts` to drop it. The script is idempotent and safe on fresh DBs.
+
 **Seed/migration**: `scripts/seed.ts` (if it creates categories) needs to populate slug. Existing dev-DB categories can be backfilled manually via admin (small dataset).
 
 ## Components
@@ -126,7 +128,7 @@ type CategoryTreeNode = {
 
 1. Validate tenant + locale (reuse existing utilities used by pages/posts routes)
 2. Find category by `{ tenant, slug }` — `notFound()` if missing
-3. Query posts: `find({ tenant, categories: { contains: category.id } })`, paginated (limit 10 per page, matches existing posts archive Block)
+3. Query posts: `find({ tenant, categories: { contains: category.id } })`, paginated (limit 12 per page, matches existing posts archive)
 4. Render
 
 ### Render
