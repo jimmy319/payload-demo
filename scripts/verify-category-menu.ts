@@ -2,9 +2,11 @@ import 'dotenv/config'
 import { getPayload } from 'payload'
 import configPromise from '../src/payload.config'
 
+type Titles = { 'zh-TW': string; en: string }
+
 async function ensureCategory(payload: any, data: {
   tenant: string
-  title: string
+  titles: Titles
   slug: string
   order?: number
   parentSlug?: string | null
@@ -17,7 +19,6 @@ async function ensureCategory(payload: any, data: {
     limit: 1,
     overrideAccess: true,
   })
-  if (existing.docs[0]) return existing.docs[0]
 
   let parentId: string | undefined
   if (data.parentSlug) {
@@ -32,18 +33,44 @@ async function ensureCategory(payload: any, data: {
     parentId = parent.docs[0]?.id
   }
 
-  return payload.create({
+  let docId: string
+  if (existing.docs[0]) {
+    docId = existing.docs[0].id
+  } else {
+    // Create in zh-TW (default) with Chinese title
+    const created = await payload.create({
+      collection: 'categories',
+      data: {
+        tenant: data.tenant,
+        title: data.titles['zh-TW'],
+        slug: data.slug,
+        generateSlug: false,
+        ...(data.order !== undefined ? { order: data.order } : {}),
+        ...(parentId ? { parent: parentId } : {}),
+      },
+      locale: 'zh-TW',
+      overrideAccess: true,
+    })
+    docId = created.id
+  }
+
+  // Always upsert zh-TW + en titles so re-runs converge on the right localized values
+  await payload.update({
     collection: 'categories',
-    data: {
-      tenant: data.tenant,
-      title: data.title,
-      slug: data.slug,
-      generateSlug: false,
-      ...(data.order !== undefined ? { order: data.order } : {}),
-      ...(parentId ? { parent: parentId } : {}),
-    },
+    id: docId,
+    data: { title: data.titles['zh-TW'] },
+    locale: 'zh-TW',
     overrideAccess: true,
   })
+  await payload.update({
+    collection: 'categories',
+    id: docId,
+    data: { title: data.titles.en },
+    locale: 'en',
+    overrideAccess: true,
+  })
+
+  return docId
 }
 
 async function main() {
@@ -68,21 +95,23 @@ async function main() {
   const tenant = realTenants.find((t: any) => t.slug === 'acme') ?? realTenants[0]
   console.log(`Using tenant: slug=${tenant.slug} id=${tenant.id}\n`)
 
-  // Build test fixture: 3 top-level (order 3,1,2) + 2 children of one + 1 grandchild
-  await ensureCategory(payload, { tenant: String(tenant.id), title: 'News',     slug: 'news',     order: 3 })
-  await ensureCategory(payload, { tenant: String(tenant.id), title: 'Products', slug: 'products', order: 1 })
-  await ensureCategory(payload, { tenant: String(tenant.id), title: 'About',    slug: 'about',    order: 2 })
-  await ensureCategory(payload, { tenant: String(tenant.id), title: 'Phones',   slug: 'phones',   order: 1, parentSlug: 'products' })
-  await ensureCategory(payload, { tenant: String(tenant.id), title: 'Laptops',  slug: 'laptops',  order: 2, parentSlug: 'products' })
-  await ensureCategory(payload, { tenant: String(tenant.id), title: 'iPhone',   slug: 'iphone',   order: 1, parentSlug: 'phones' })  // 3rd level - should be filtered
+  // Build test fixture: 3 top-level (order 3,1,2) + 2 children + 1 grandchild
+  const tenantId = String(tenant.id)
+  await ensureCategory(payload, { tenant: tenantId, slug: 'products', order: 1, titles: { 'zh-TW': '產品',     en: 'Products' } })
+  await ensureCategory(payload, { tenant: tenantId, slug: 'about',    order: 2, titles: { 'zh-TW': '關於我們', en: 'About' } })
+  await ensureCategory(payload, { tenant: tenantId, slug: 'news',     order: 3, titles: { 'zh-TW': '最新消息', en: 'News' } })
+  await ensureCategory(payload, { tenant: tenantId, slug: 'phones',   order: 1, parentSlug: 'products', titles: { 'zh-TW': '手機',     en: 'Phones' } })
+  await ensureCategory(payload, { tenant: tenantId, slug: 'laptops',  order: 2, parentSlug: 'products', titles: { 'zh-TW': '筆電',     en: 'Laptops' } })
+  await ensureCategory(payload, { tenant: tenantId, slug: 'iphone',   order: 1, parentSlug: 'phones',   titles: { 'zh-TW': 'iPhone',   en: 'iPhone' } })  // 3rd level
 
-  console.log('Categories seeded.\n')
+  console.log('Categories seeded with bilingual titles.\n')
 
   console.log('--- URLs to test in browser ---')
-  console.log(`  Home:                http://localhost:3000/${tenant.slug}/zh-TW`)
-  console.log(`  Products archive:    http://localhost:3000/${tenant.slug}/zh-TW/categories/products`)
-  console.log(`  Phones archive:      http://localhost:3000/${tenant.slug}/zh-TW/categories/phones`)
-  console.log(`  iPhone (3rd level):  http://localhost:3000/${tenant.slug}/zh-TW/categories/iphone   (reachable, but not in nav)`)
+  console.log(`  Home (zh-TW):        http://localhost:3000/${tenant.slug}/zh-TW`)
+  console.log(`  Home (en):           http://localhost:3000/${tenant.slug}/en`)
+  console.log(`  產品 archive:        http://localhost:3000/${tenant.slug}/zh-TW/categories/products`)
+  console.log(`  手機 archive:        http://localhost:3000/${tenant.slug}/zh-TW/categories/phones`)
+  console.log(`  iPhone (3rd level):  http://localhost:3000/${tenant.slug}/zh-TW/categories/iphone   (reachable, not in nav)`)
   console.log(`  Bogus slug (404):    http://localhost:3000/${tenant.slug}/zh-TW/categories/bogus-xyz`)
   console.log(`  English locale:      http://localhost:3000/${tenant.slug}/en/categories/products`)
 
