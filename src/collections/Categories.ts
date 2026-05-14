@@ -3,6 +3,7 @@ import type { CollectionConfig } from 'payload'
 import { anyone } from '../access/anyone'
 import { authenticated } from '../access/authenticated'
 import { slugField } from 'payload'
+import { revalidateCategories, revalidateCategoriesOnDelete } from './categoriesHooks/revalidateCategories'
 
 export const Categories: CollectionConfig<'categories'> = {
   slug: 'categories',
@@ -42,4 +43,8 @@ export const Categories: CollectionConfig<'categories'> = {
       disableUnique: true,
     }),
   ],
+  hooks: {
+    afterChange: [revalidateCategories],
+    afterDelete: [revalidateCategoriesOnDelete],
+  },
 }
