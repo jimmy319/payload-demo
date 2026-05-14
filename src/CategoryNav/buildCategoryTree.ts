@@ -23,12 +23,11 @@ export const buildCategoryTree = (
   flat: FlatCategory[],
   hrefFor: HrefBuilder,
 ): CategoryTreeNode[] => {
-  const byId = new Map(flat.map((c) => [c.id, c]))
   const topLevel = flat.filter((c) => c.parentId === null).sort(compareSiblings)
 
   return topLevel.map((parent) => {
     const children = flat
-      .filter((c) => c.parentId === parent.id && byId.has(parent.id))
+      .filter((c) => c.parentId === parent.id)
       .sort(compareSiblings)
       .map((child) => ({
         id: child.id,
