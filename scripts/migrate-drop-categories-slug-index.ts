@@ -7,9 +7,9 @@ async function main() {
 
   // payload.db.collections is typed via @payloadcms/db-mongodb's module augmentation
   // (DatabaseAdapter interface) as { [slug: string]: CollectionModel }, where
-  // CollectionModel extends Mongoose Model<any>. Mongoose Model exposes .collection
-  // (a MongoDB Collection) which has indexExists() and dropIndex().
-  const model = (payload.db as { collections: Record<string, { collection: { indexExists: (name: string) => Promise<boolean>; dropIndex: (name: string) => Promise<void> } }> }).collections['categories']
+  // CollectionModel extends Mongoose Model<any>. The native MongoDB Collection on
+  // model.collection exposes indexExists() and dropIndex() at runtime.
+  const model = (payload.db as unknown as { collections: Record<string, { collection: { indexExists: (name: string) => Promise<boolean>; dropIndex: (name: string) => Promise<unknown> } }> }).collections['categories']
 
   if (!model) {
     console.error(
