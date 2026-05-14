@@ -15,15 +15,22 @@ function revalidateCategoryTags(
   payload: Parameters<CollectionAfterChangeHook<Category>>[0]['req']['payload'],
   tenantId: string | null,
 ): void {
-  revalidateTag('categories_tree', 'max')
-  payload.logger.info(`Revalidating categories_tree`)
+  try {
+    revalidateTag('categories_tree', 'max')
+    payload.logger.info(`Revalidating categories_tree`)
 
-  if (!tenantId) return
+    if (!tenantId) return
 
-  for (const locale of supportedLocales) {
-    const tag = `tenant_${tenantId}_categories_${locale}`
-    payload.logger.info(`Revalidating ${tag}`)
-    revalidateTag(tag, 'max')
+    for (const locale of supportedLocales) {
+      const tag = `tenant_${tenantId}_categories_${locale}`
+      payload.logger.info(`Revalidating ${tag}`)
+      revalidateTag(tag, 'max')
+    }
+  } catch (err) {
+    // revalidateTag requires Next.js request context (App Router). Programmatic
+    // Payload usage from scripts or background jobs runs outside that context;
+    // tag invalidation is a no-op there, which is fine since no Next render cache exists.
+    payload.logger.warn({ err }, 'revalidateTag skipped (outside Next request context)')
   }
 }
 
