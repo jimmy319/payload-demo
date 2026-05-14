@@ -69,6 +69,8 @@ The `parent` and `breadcrumbs` fields continue to come from `nestedDocsPlugin` (
 
 **Existing fields unchanged**: `title` stays localized; `parent` and `breadcrumbs` continue to be managed by `nestedDocsPlugin`; `tenant` continues to be managed by multi-tenant plugin.
 
+**Stale-index migration**: environments that ran the old schema before this change have a lingering `slug_1` global unique index from Payload's prior `slugField()` invocation. After pulling the change, run `pnpm tsx scripts/migrate-drop-categories-slug-index.ts` to drop it. The script is idempotent and safe on fresh DBs.
+
 **Seed/migration**: `scripts/seed.ts` (if it creates categories) needs to populate slug. Existing dev-DB categories can be backfilled manually via admin (small dataset).
 
 ## Components
