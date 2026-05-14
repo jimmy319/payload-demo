@@ -128,7 +128,7 @@ type CategoryTreeNode = {
 
 1. Validate tenant + locale (reuse existing utilities used by pages/posts routes)
 2. Find category by `{ tenant, slug }` — `notFound()` if missing
-3. Query posts: `find({ tenant, categories: { contains: category.id } })`, paginated (limit 10 per page, matches existing posts archive Block)
+3. Query posts: `find({ tenant, categories: { contains: category.id } })`, paginated (limit 12 per page, matches existing posts archive)
 4. Render
 
 ### Render
